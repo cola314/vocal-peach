@@ -94,14 +94,101 @@ canvas#pitchGraph {
   background: rgba(255, 155, 123, 0.04);
 }
 
+/* Playback */
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px 0;
+  flex-shrink: 0;
+}
+
+.playback audio {
+  flex: 1;
+  height: 40px;
+  min-width: 0;
+}
+
+.download-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--dark);
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.download-btn:active {
+  transform: scale(0.94);
+}
+
 /* Bottom */
 .bottom-area {
   padding: 20px;
   flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* Record button (independent of START/STOP) */
+.rec-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 60px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 16px;
+  background: var(--accent);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rec-btn:active {
+  transform: scale(0.97);
+}
+
+.rec-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--flat);
+  transition: all 0.2s;
+}
+
+.rec-btn.recording {
+  background: rgba(255, 123, 123, 0.15);
+}
+
+.rec-btn.recording .rec-icon {
+  border-radius: 4px;
+  width: 16px;
+  height: 16px;
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.rec-time {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--flat);
+  font-variant-numeric: tabular-nums;
 }
 
 .start-btn {
-  width: 100%;
+  flex: 1;
   padding: 18px;
   border: none;
   border-radius: 16px;

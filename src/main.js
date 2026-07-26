@@ -34,12 +34,21 @@ let animFrame;
 let graphLow = 48;  // C3
 let graphHigh = 72; // C5
 
+// Recording state (fully independent of pitch monitoring)
+let mediaRecorder, recStream, recordedChunks = [], lastRecordingUrl = null;
+let isRec = false, recTimerId = null, recStartTime = 0;
+
 // DOM
 const startBtn = document.getElementById('startBtn');
 const canvas = document.getElementById('pitchGraph');
 const ctx = canvas.getContext('2d');
 const graphLabels = document.getElementById('graphLabels');
 const idleHint = document.getElementById('idleHint');
+const playback = document.getElementById('playback');
+const playbackAudio = document.getElementById('playbackAudio');
+const downloadBtn = document.getElementById('downloadBtn');
+const recBtn = document.getElementById('recBtn');
+const recTime = document.getElementById('recTime');
 
 // Current note display state (rendered on canvas)
 let currentNote = { name: '--', freq: 0, cents: 0, state: '' };
@@ -274,6 +283,86 @@ function stopRecording() {
   startBtn.classList.remove('recording');
   currentNote = { name: '--', freq: 0, cents: 0, state: '' };
 }
+
+// --- Recording (MediaRecorder) — independent of START/STOP pitch monitoring ---
+function pickMimeType() {
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+  return candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+
+async function startRec() {
+  try {
+    // Own mic stream, separate from the pitch monitor's stream
+    recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    alert('마이크 접근이 필요합니다.');
+    return;
+  }
+
+  recordedChunks = [];
+  const mimeType = pickMimeType();
+  mediaRecorder = new MediaRecorder(recStream, mimeType ? { mimeType } : undefined);
+
+  mediaRecorder.addEventListener('dataavailable', (e) => {
+    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+  });
+
+  mediaRecorder.addEventListener('stop', () => {
+    if (recStream) recStream.getTracks().forEach(t => t.stop());
+    recStream = null;
+    if (!recordedChunks.length) return;
+    const type = mediaRecorder.mimeType || 'audio/webm';
+    const blob = new Blob(recordedChunks, { type });
+
+    // Release the previous object URL before replacing it
+    if (lastRecordingUrl) URL.revokeObjectURL(lastRecordingUrl);
+    lastRecordingUrl = URL.createObjectURL(blob);
+
+    playbackAudio.src = lastRecordingUrl;
+    downloadBtn.href = lastRecordingUrl;
+    downloadBtn.download = 'vocal-peach-recording' + (type.includes('mp4') ? '.mp4' : type.includes('ogg') ? '.ogg' : '.webm');
+    playback.hidden = false;
+  });
+
+  isRec = true;
+  playback.hidden = true;          // hide previous take while recording a new one
+  recBtn.classList.add('recording');
+  recBtn.setAttribute('aria-label', 'Stop recording');
+  startRecTimer();
+  mediaRecorder.start();
+}
+
+function stopRec() {
+  isRec = false;
+  stopRecTimer();
+  recBtn.classList.remove('recording');
+  recBtn.setAttribute('aria-label', 'Record');
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+}
+
+function startRecTimer() {
+  recStartTime = performance.now();
+  recTime.hidden = false;
+  const tick = () => {
+    const s = Math.floor((performance.now() - recStartTime) / 1000);
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    recTime.textContent = mm + ':' + ss;
+  };
+  tick();
+  recTimerId = setInterval(tick, 250);
+}
+
+function stopRecTimer() {
+  if (recTimerId) clearInterval(recTimerId);
+  recTimerId = null;
+  recTime.hidden = true;
+}
+
+recBtn.addEventListener('click', () => {
+  if (isRec) stopRec();
+  else startRec();
+});
 
 startBtn.addEventListener('click', () => {
   if (isRecording) stopRecording();
